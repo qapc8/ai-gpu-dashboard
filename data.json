@@ -3424,12 +3424,12 @@
     },
     "gpu_lead_times": {
       "B300": {
-        "weeks": 8,
+        "weeks": 26,
         "status": "constrained",
-        "note": "Blackwell Ultra; TrendForce (2026-08-28) expects GB300/B300 rack demand to stay robust through 1H27",
-        "basis": "editorial estimate",
-        "as_of": "2026-11-23",
-        "source": "Editorial estimate, re-reviewed 2026-11-23. No dated public lead-time report in weeks was found for this part in Sept-Nov 2026 reporting (NVIDIA/AMD Q3 results, TrendForce, OEM commentary)."
+        "note": "Blackwell Ultra; TrendForce/Commercial Times (2026-11-25): B300 lead times 26-40 weeks; memory supply tightening cited as key constraint",
+        "basis": "market data",
+        "as_of": "2026-11-25",
+        "source": "TrendForce (2026-11-25) https://www.trendforce.com/news/2026/11/25/news-nvidia-b300-lead-times-reportedly-hit-40-weeks-rtx-60-may-face-delays-as-memory-supply-tightens/ ; Four Week MBA/Commercial Times (2026-11-25) https://fourweekmba.com/ai-nvidia-b300-waits-reach-26-40-weeks-rtx-60-may-slip/"
       },
       "B200": {
         "weeks": 4,
@@ -12424,42 +12424,42 @@
   "supplychain": {
     "vendors": {
       "NVIDIA": {
-        "tsmc_dependency_pct": 100,
-        "geopolitical_risk": "medium",
-        "lead_time_weeks": 8,
-        "lead_time_trend": [
-          52,
-          36,
-          20,
-          8,
-          8
-        ],
-        "export_control_impact": "moderate",
-        "bottlenecks": [
-          "TSMC CoWoS packaging (TSMC reportedly weighing ~20% CoWoS price rise, Oct 2026)",
-          "HBM3e/HBM4 supply: SK hynix says DRAM and HBM volumes are effectively sold out through 2029 (Oct 2026)",
-          "HBM4 qualification for Rubin (TrendForce, Apr 2026)",
-          "NVLink switch availability"
-        ],
-        "risk_trend": "improving",
-        "single_source_components": [
-          "CoWoS packaging (TSMC)",
-          "NVSwitch (TSMC 4nm)",
-          "HBM3e/HBM4 (SK hynix, Samsung, Micron)"
-        ],
-        "inventory_weeks": 6,
-        "as_of": "2026-11-23",
-        "basis": "editorial",
-        "basis_note": "Editorial judgement (bottlenecks, inventory_weeks, risk_trend, geopolitical/export ratings, tsmc_dependency_pct); lead_time_trend values before the last point are hand-seeded and undated. Last point is recomputed from indicators.gpu_lead_times each run.",
-        "bottleneck_sources": [
-          "https://trendforce.com/news/2026/10/27/news-tsmc-reportedly-eyes-20-cowos-price-hike-skips-equipment-price-renegotiations-amid-ai-demand-surge",
-          "https://koreajoongangdaily.com/business/sk-hynix-says-dram-hbm-booked-through-2029-as-profit-soars-to-62b/12942008",
-          "https://www.trendforce.com/presscenter/news/20260408-13003.html"
-        ],
-        "lead_time_gpu": "B300",
-        "lead_time_basis": "editorial estimate",
-        "lead_time_as_of": "2026-11-23"
-      },
+              "tsmc_dependency_pct": 100,
+              "geopolitical_risk": "medium",
+              "lead_time_weeks": 26,
+              "lead_time_trend": [
+                52,
+                36,
+                20,
+                8,
+                26
+              ],
+              "export_control_impact": "moderate",
+              "bottlenecks": [
+                "TSMC CoWoS packaging (TSMC reportedly weighing ~20% CoWoS price rise, Oct 2026)",
+                "HBM3e/HBM4 supply: SK hynix says DRAM and HBM volumes are effectively sold out through 2029 (Oct 2026)",
+                "HBM4 qualification for Rubin (TrendForce, Apr 2026)",
+                "NVLink switch availability"
+              ],
+              "risk_trend": "improving",
+              "single_source_components": [
+                "CoWoS packaging (TSMC)",
+                "NVSwitch (TSMC 4nm)",
+                "HBM3e/HBM4 (SK hynix, Samsung, Micron)"
+              ],
+              "inventory_weeks": 6,
+              "as_of": "2026-11-25",
+              "basis": "editorial",
+              "basis_note": "Editorial judgement (bottlenecks, inventory_weeks, risk_trend, geopolitical/export ratings, tsmc_dependency_pct); lead_time_trend values before the last point are hand-seeded and undated. Last point is recomputed from indicators.gpu_lead_times each run.",
+              "bottleneck_sources": [
+                "https://trendforce.com/news/2026/10/27/news-tsmc-reportedly-eyes-20-cowos-price-hike-skips-equipment-price-renegotiations-amid-ai-demand-surge",
+                "https://koreajoongangdaily.com/business/«redacted:sk-…»/12942008",
+                "https://www.trendforce.com/presscenter/news/20260408-13003.html"
+              ],
+              "lead_time_gpu": "B300",
+              "lead_time_basis": "market data",
+              "lead_time_as_of": "2026-11-25"
+            },
       "AMD": {
         "tsmc_dependency_pct": 100,
         "geopolitical_risk": "medium",
