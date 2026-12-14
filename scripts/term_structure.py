@@ -24,6 +24,7 @@ is reported separately and labelled as such, because it mixes providers.
 """
 
 import json
+import os
 import subprocess
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -322,6 +323,34 @@ def _is_cluster(row):
     return bool(row.get("min_gpus") and row["min_gpus"] > 8)
 
 
+_DIRECT_QUOTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "curated", "direct_quotes.json")
+
+
+def load_direct_quotes(path=_DIRECT_QUOTES):
+    """{prov_key: {"name": str, "terms_only": {gpu: [term, ...]}}} from the curated
+    file of rates a provider gave us directly. These providers have no on-demand
+    price list, so they stay out of data["providers"] (and every count built on
+    it) and only join the commitment ladder, flagged direct_quote."""
+    try:
+        with open(path) as f:
+            raw = json.load(f).get("providers") or {}
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for key, p in raw.items():
+        note = f"{p.get('source', 'Direct quote')}, quoted {p.get('quoted_on', 'n/a')}."
+        terms = {}
+        for gpu, rows in (p.get("terms") or {}).items():
+            if gpu not in TOP_TIER:
+                continue
+            terms[gpu] = [dict(t, note=t.get("note") or note, effective_from=t.get("effective_from") or p.get("quoted_on"),
+                               product=t.get("product") or "Direct quote", direct_quote=True)
+                          for t in rows if t.get("rate") and t.get("term") in TERM_ORDER]
+        if terms:
+            out[key] = {"name": p.get("provider_name", key), "terms_only": terms}
+    return out
+
+
 def _row(prov_key, name, t, od, reserved_only=False):
     return {
         "provider": name, "provider_key": prov_key, "term": t["term"],
@@ -329,6 +358,7 @@ def _row(prov_key, name, t, od, reserved_only=False):
         "min_gpus": t.get("min_gpus"), "product": t.get("product"), "label": t.get("label"),
         "note": t.get("note"), "effective_from": t.get("effective_from"),
         "stale": bool(t.get("stale")), "reserved_only": reserved_only,
+        "direct_quote": bool(t.get("direct_quote")),
         "on_demand_same_provider": od,
         "discount_pct": round((1 - t["rate"] / od) * 100, 1) if od else None,
     }
@@ -340,10 +370,14 @@ def build_term_structure(data, log_ok=lambda a, b="": None):
     term_days = (data.get("price_history") or {}).get("term_days") or {}
     od_days = (data.get("price_history") or {}).get("days") or {}
     out = {}
+    direct = load_direct_quotes()
 
     for gpu_id in TOP_TIER:
         od_rows, spot_rows = [], []
         commit = {key: [] for key, _l, _t in BUCKETS}
+        for prov_key, q in direct.items():
+            for t in q["terms_only"].get(gpu_id) or []:
+                commit[_BUCKET_OF[t["term"]]].append(_row(prov_key, q["name"], t, None, reserved_only=True))
         for prov_key, prov in providers.items():
             name = prov.get("provider_name", prov_key)
             for t in (prov.get("terms_only") or {}).get(gpu_id) or []:
@@ -445,7 +479,8 @@ def build_term_structure(data, log_ok=lambda a, b="": None):
             "On-demand and committed rates for the top-tier GPUs, read from each provider's "
             "published price list (AWS Savings Plans and Reserved Instances, Azure reservations, "
             "GCP committed use, Lambda 1-Click Cluster reservations, Together reserved clusters, "
-            "DigitalOcean 12-month reserved). Discounts compare a commitment with the SAME "
+            "DigitalOcean 12-month reserved), plus rates a provider quoted to us directly "
+            "(Hyperfusion; marked DIRECT QUOTE). Discounts compare a commitment with the SAME "
             "provider's on-demand rate; multi-node cluster reservations are listed but kept out "
             "of the discount medians. The spread-over-time series uses a fixed set of providers. "
             "Providers that only quote commitments through sales (CoreWeave, Nebius, Crusoe, "

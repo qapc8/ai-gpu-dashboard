@@ -2858,6 +2858,7 @@ function _termCell(rows, od) {
   const head = sorted[0];
   const tip = sorted.map(x => `${x.label || x.product || ''}${x.payment && x.payment !== 'unknown' ? ' · ' + x.payment.replace('_', ' ') : ''}${x.min_gpus ? ' · min ' + x.min_gpus + ' GPUs' : ''}: $${x.rate.toFixed(2)}${x.note ? ' — ' + x.note : ''}${x.stale ? ' (not re-confirmed this refresh)' : ''}`).join('\n');
   const badge = head.cluster_reservation ? '<span class="term-badge tb-cluster">CLUSTER</span>'
+    : head.direct_quote ? '<span class="term-badge tb-ro" title="Rate supplied directly by the provider, not from a public price list">DIRECT QUOTE</span>'
     : head.reserved_only ? '<span class="term-badge tb-ro">RESERVED ONLY</span>' : '';
   const term = escHtml(_termLabel(head.term) + (head.term_max ? '–' + _termLabel(head.term_max) : ''));
   const more = sorted.length > 1 ? `<div class="dim d">+${sorted.length - 1} more option${sorted.length > 2 ? 's' : ''}</div>` : '';
