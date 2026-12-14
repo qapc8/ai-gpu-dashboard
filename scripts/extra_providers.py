@@ -499,8 +499,9 @@ def fetch_crusoe_pricing() -> dict:
     # Column headers, to confirm which list is the current on-demand price.
     heads = [re.sub(r"\s+", " ", html.unescape(h)).strip()
              for h in re.findall(r'class="pricing-heading[^"]*">([^<]*)<', seg)]
+    # Header was "Current on-demand" until 2026-12-02, now plain "On-demand".
     if len(heads) < 2 or heads[0].lower() != "gpu model" or \
-            heads[1].lower() != "current on-demand":
+            heads[1].lower() not in ("current on-demand", "on-demand"):
         raise RuntimeError(f"Crusoe: unexpected table headers {heads}")
 
     lists = seg.split('class="w-dyn-list"')[1:]

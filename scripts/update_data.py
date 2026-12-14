@@ -619,11 +619,16 @@ def fetch_together_pricing():
     if status != 200:
         raise RuntimeError(f"Together returned HTTP {status}")
 
-    def preceding_text(upto, window=2000):
-        pre = body[max(0, upto - window):upto]
+    def preceding_text(upto, raw_window=30000, text_window=2000):
+        # Window over *visible* text, not raw HTML: since 2026-12-02 an inline
+        # embed script sits between the "GPU Clusters" heading and its table,
+        # pushing the heading out of a 2000-char raw window and failing every
+        # run. Strip scripts/styles first, then keep the last 2000 text chars.
+        pre = body[max(0, upto - raw_window):upto]
         pre = _re.sub(r"<script.*?</script>", " ", pre, flags=_re.IGNORECASE | _re.DOTALL)
         pre = _re.sub(r"<style.*?</style>", " ", pre, flags=_re.IGNORECASE | _re.DOTALL)
-        return _re.sub(r"\s+", " ", _html.unescape(_re.sub(r"<[^>]+>", " ", pre))).lower()
+        text = _re.sub(r"\s+", " ", _html.unescape(_re.sub(r"<[^>]+>", " ", pre))).lower()
+        return text[-text_window:]
 
     anchors = [("B300", "HGX B300"), ("B200", "HGX B200"), ("H200", "HGX H200"),
                ("H100-SXM", "HGX H100")]
@@ -2609,6 +2614,11 @@ def merge_stocks_into_data(data, stocks):
         if hi is not None and lo is not None:
             entry["52w_range"] = f"${lo:.2f}-${hi:.2f}"
         entry["last_updated"] = s.get("last_updated")
+        # 1m_change/3m_change were hand-seeded in an early commit and never
+        # refreshed: on 2026-12-10 they read NVDA +4.2%/+12.8% against a live
+        # -25.6%/-42.5%. Nothing computes or displays them, so drop them.
+        entry.pop("1m_change", None)
+        entry.pop("3m_change", None)
 
     for s in stocks:
         tk = s["ticker"]
