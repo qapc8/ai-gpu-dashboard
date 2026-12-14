@@ -1096,6 +1096,11 @@ body {
 .tb-spot{background:rgba(62,207,142,.14);color:var(--green);}
 .tb-cluster{background:rgba(247,38,255,.12);color:#F726FF;}
 .tb-ro{background:rgba(138,149,166,.16);color:#8a95a6;}
+.tb-hf{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,247,255,.35);}
+tr.hf-row td{background:var(--cyan-dim);}
+tr.hf-row td:first-child{box-shadow:inset 3px 0 0 var(--cyan);}
+.hf-name{color:var(--cyan);font-weight:700;}
+.hf-price{color:var(--cyan);font-weight:700;}
 .term-chip{cursor:pointer;font-family:var(--mono);font-size:10.5px;padding:4px 10px;border:1px solid var(--border-0);border-radius:12px;color:var(--text-2);background:transparent;}
 .term-chip.active{border-color:var(--cyan);color:var(--cyan);}
 .term-cell{font-family:var(--mono);font-size:11px;line-height:1.35;}
@@ -2054,8 +2059,8 @@ const C = {
 };
 const CL = Object.values(C);
 const PC = {
-  'AWS':C.orange,'GCP':C.blue,'Azure':C.cyan,'Lambda':C.purple,
-  'CoreWeave':C.green,'RunPod':C.pink,'Vast.ai':C.amber,
+  'AWS':C.orange,'GCP':C.blue,'Azure':'#7dd3fc','Lambda':C.purple,
+  'CoreWeave':C.green,'RunPod':C.pink,'Vast.ai':C.amber,'Hyperfusion':C.cyan,
   'FluidStack':C.teal,'Together':C.indigo,
   'Oracle':C.red,'Nebius':C.lime,'DigitalOcean':C.sky,'Vultr':C.teal,'Crusoe':C.orange,
   'Hyperbolic':C.indigo,'Paperspace':C.blue,'Hot Aisle':C.red
@@ -2064,6 +2069,14 @@ const PC = {
 // gets a neutral colour rather than undefined.
 const PROVIDER_FALLBACK_COLOR = '#8a95a6';
 function provColor(name) { return PC[name] || PROVIDER_FALLBACK_COLOR; }
+// Hyperfusion's own rates are highlighted wherever they appear.
+const HF_KEY = 'Hyperfusion';
+function isHF(k) { return k === HF_KEY; }
+function hfRate(r, bucketKey) {
+  const b = ((r && r.buckets) || []).find(x => x.key === bucketKey);
+  const row = b && (b.rows || []).find(x => isHF(x.provider_key) && !x.stale);
+  return row ? row.rate : null;
+}
 
 // ── Price freshness ──────────────────────────────────────────────
 // A listing is stale if the pipeline flagged it as carried forward, or if its
@@ -2532,7 +2545,7 @@ function renderTermsTab() {
   if (glance) {
     let h = '<thead><tr><th>GPU</th><th><span class="term-badge tb-od">ON-DEMAND</span> cloud low · median</th>';
     TERM_BUCKETS.forEach(([, l]) => { h += `<th><span class="term-badge tb-commit">${l.toUpperCase()}</span></th>`; });
-    h += '<th>Cheapest commitment anywhere</th></tr></thead><tbody>';
+    h += '<th>Cheapest commitment anywhere</th><th><span class="term-badge tb-hf">HYPERFUSION</span> 1 year</th></tr></thead><tbody>';
     gpus.forEach(g => {
       const r = ts[g], od = r.on_demand || {};
       h += `<tr style="cursor:pointer" onclick="selectTermGpu('${g}')"><td class="gpu-name">${escHtml(g)}</td>`;
@@ -2540,7 +2553,7 @@ function renderTermsTab() {
       let best = null;
       TERM_BUCKETS.forEach(([k]) => {
         const b = (r.buckets || []).find(x => x.key === k) || {};
-        if (b.rate_low != null && (!best || b.rate_low < best.rate)) best = { rate: b.rate_low, who: b.rate_low_provider, label: b.label };
+        if (b.rate_low != null && (!best || b.rate_low < best.rate || (b.rate_low === best.rate && isHF(b.rate_low_provider)))) best = { rate: b.rate_low, who: b.rate_low_provider, label: b.label };
         if (b.median_discount_pct == null) {
           const cl = (b.cluster_reservations || []).length;
           const ro = b.providers && b.rate_low != null;
@@ -2551,7 +2564,15 @@ function renderTermsTab() {
         h += `<td class="term-cell"><b style="color:${b.median_discount_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${b.median_discount_pct >= 0 ? '−' : '+'}${Math.abs(Math.round(b.median_discount_pct))}%</b>`
           + `${be != null ? ` <span class="dim">(${be}%)</span>` : ''}<div class="dim d">${b.providers} provider${b.providers === 1 ? '' : 's'} · from ${_fmtUsd(b.rate_low)}</div></td>`;
       });
-      h += `<td class="term-cell">${best ? `${_fmtUsd(best.rate)} <span class="dim d">${escHtml(best.who)}, ${escHtml(best.label.toLowerCase())}</span>` : '—'}</td></tr>`;
+      const hf1 = hfRate(r, '1yr');
+      if (best && hf1 != null && hf1 <= best.rate && !isHF(best.who))
+        best = { rate: hf1, who: hf1 < best.rate ? HF_KEY : `${HF_KEY} (tied with ${best.who})`, label: '1 year', hf: true };
+      const bestHF = best && (best.hf || isHF(best.who));
+      h += `<td class="term-cell">${best ? `<span class="${bestHF ? 'hf-price' : ''}">${_fmtUsd(best.rate)}</span> <span class="${bestHF ? 'hf-name d' : 'dim d'}">${escHtml(best.who)}, ${escHtml(best.label.toLowerCase())}</span>` : '—'}</td>`;
+      const hf = hf1;
+      h += hf != null
+        ? `<td class="term-cell"><span class="hf-price">${_fmtUsd(hf)}</span>${od.low ? `<div class="dim d">${Math.round((1 - hf / od.low) * 100)}% below cheapest cloud on-demand</div>` : ''}</td></tr>`
+        : '<td class="term-cell dim">—</td></tr>';
     });
     glance.innerHTML = h + '</tbody>';
   }
@@ -2593,6 +2614,8 @@ function selectTermGpu(g) {
     } else {
       k += `<div class="v dim" style="font-size:14px;">not published</div><div class="s">sales quote only</div>`;
     }
+    const hfr = (b.rows || []).find(x => isHF(x.provider_key) && !x.stale);
+    if (hfr) k += `<div class="s" style="margin-top:4px;"><span class="term-badge tb-hf">HYPERFUSION</span> <span class="hf-price">${_fmtUsd(hfr.rate)}</span></div>`;
     k += '</div>';
   });
   const kp = document.getElementById('termKpis');
@@ -2814,9 +2837,10 @@ function _renderTermLadder(r) {
     const col = provColor(p.key);
     return {
       label: p.name + (p.type === 'marketplace' ? ' (marketplace)' : ''), data: pts, spanGaps: true,
-      borderColor: col, backgroundColor: col, borderWidth: commits ? 2 : 1,
+      borderColor: col, backgroundColor: col, borderWidth: isHF(p.key) ? 4 : (commits ? 2 : 1),
       borderDash: p.type === 'marketplace' ? [3, 3] : [],
-      pointRadius: pts.map((v, i) => v == null ? 0 : (i === 0 ? 3 : 5)),
+      order: isHF(p.key) ? -1 : 0,
+      pointRadius: pts.map((v, i) => v == null ? 0 : (i === 0 ? 3 : (isHF(p.key) ? 8 : 5))),
       pointStyle: pts.map((v, i) => i === 0 ? 'circle' : 'rectRot'),
       hidden: !commits && provs.length > 8,
       _rows: p,
@@ -2858,23 +2882,23 @@ function _termCell(rows, od) {
   const head = sorted[0];
   const tip = sorted.map(x => `${x.label || x.product || ''}${x.payment && x.payment !== 'unknown' ? ' · ' + x.payment.replace('_', ' ') : ''}${x.min_gpus ? ' · min ' + x.min_gpus + ' GPUs' : ''}: $${x.rate.toFixed(2)}${x.note ? ' — ' + x.note : ''}${x.stale ? ' (not re-confirmed this refresh)' : ''}`).join('\n');
   const badge = head.cluster_reservation ? '<span class="term-badge tb-cluster">CLUSTER</span>'
-    : head.direct_quote ? '<span class="term-badge tb-ro" title="Rate supplied directly by the provider, not from a public price list">DIRECT QUOTE</span>'
+    : head.direct_quote ? `<span class="term-badge ${isHF(head.provider_key) ? 'tb-hf' : 'tb-ro'}" title="Rate supplied directly by the provider, not from a public price list">DIRECT QUOTE</span>`
     : head.reserved_only ? '<span class="term-badge tb-ro">RESERVED ONLY</span>' : '';
   const term = escHtml(_termLabel(head.term) + (head.term_max ? '–' + _termLabel(head.term_max) : ''));
   const more = sorted.length > 1 ? `<div class="dim d">+${sorted.length - 1} more option${sorted.length > 2 ? 's' : ''}</div>` : '';
-  return `<td class="term-cell" title="${escHtml(tip)}" style="${head.stale ? 'opacity:.55' : ''}">${badge}<b>${_fmtUsd(head.rate)}</b> ${_fmtDisc(head.discount_pct)}`
+  return `<td class="term-cell" title="${escHtml(tip)}" style="${head.stale ? 'opacity:.55' : ''}">${badge}<b class="${isHF(head.provider_key) ? 'hf-price' : ''}">${_fmtUsd(head.rate)}</b> ${_fmtDisc(head.discount_pct)}`
     + `<div class="dim d">${term}${head.payment && head.payment !== 'unknown' ? ' · ' + escHtml(head.payment.replace('_', ' ')) : ''}</div>${more}</td>`;
 }
 
 function _renderTermTable(r) {
   const t = document.getElementById('termProviderTable');
   if (!t) return;
-  const provs = _termProviders(r).sort((a, b) => (Object.keys(b.buckets).length - Object.keys(a.buckets).length) || ((a.od ?? 1e9) - (b.od ?? 1e9)));
+  const provs = _termProviders(r).sort((a, b) => (isHF(b.key) - isHF(a.key)) || (Object.keys(b.buckets).length - Object.keys(a.buckets).length) || ((a.od ?? 1e9) - (b.od ?? 1e9)));
   let h = '<thead><tr><th>Provider</th><th><span class="term-badge tb-od">ON-DEMAND</span></th>';
   TERM_BUCKETS.forEach(([, l]) => { h += `<th><span class="term-badge tb-commit">${l.toUpperCase()}</span></th>`; });
   h += '<th><span class="term-badge tb-spot">SPOT</span></th></tr></thead><tbody>';
   provs.forEach(p => {
-    h += `<tr><td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${provColor(p.key)};margin-right:6px;"></span>${escHtml(p.name)}${p.type === 'marketplace' ? ' <span class="dim d">marketplace</span>' : ''}</td>`;
+    h += `<tr${isHF(p.key) ? ' class="hf-row"' : ''}><td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${provColor(p.key)};margin-right:6px;"></span>${isHF(p.key) ? `<span class="hf-name">${escHtml(p.name)}</span>` : escHtml(p.name)}${p.type === 'marketplace' ? ' <span class="dim d">marketplace</span>' : ''}</td>`;
     h += `<td class="term-cell">${p.od != null ? '<b>' + _fmtUsd(p.od) + '</b>' : '<span class="dim" title="No on-demand plan">—</span>'}</td>`;
     TERM_BUCKETS.forEach(([k]) => { h += _termCell(p.buckets[k], p.od); });
     h += p.spot ? `<td class="term-cell"><b>${_fmtUsd(p.spot.rate)}</b> ${_fmtDisc(p.spot.discount_pct)}<div class="dim d">interruptible</div></td>` : '<td class="term-cell dim">—</td>';
