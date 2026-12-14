@@ -1,0 +1,15 @@
+{
+  "_doc": "Committed-term rates supplied directly by a provider (no public price page to scrape). Each entry is published as-is with its quote date; update quoted_on whenever a rate is re-confirmed. Rates are USD per GPU-hour.",
+  "providers": {
+    "Hyperfusion": {
+      "provider_name": "Hyperfusion",
+      "source": "Direct quote from Hyperfusion (not a public price list)",
+      "quoted_on": "2026-12-14",
+      "terms": {
+        "H100-SXM": [{"term": "1yr", "rate": 2.50, "payment": "unknown", "min_gpus": null, "label": "HGX H100, 12-month reserved"}],
+        "H200":     [{"term": "1yr", "rate": 3.40, "payment": "unknown", "min_gpus": null, "label": "HGX H200, 12-month reserved"}],
+        "B300":     [{"term": "1yr", "rate": 7.50, "payment": "unknown", "min_gpus": null, "label": "HGX B300, 12-month reserved"}]
+      }
+    }
+  }
+}
