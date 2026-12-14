@@ -2409,7 +2409,7 @@ function updateTime() {
 function hfOffers() {
   const ts = DATA.term_structure || {};
   const order = ['H100-SXM', 'H200', 'B300', 'B200', 'GB200', 'MI325X', 'MI300X'];
-  return order.filter(g => ts[g]).map(g => {
+  const out = order.filter(g => ts[g]).map(g => {
     const r = ts[g], b = (r.buckets || []).find(x => x.key === '1yr') || {};
     const mine = (b.rows || []).find(x => isHF(x.provider_key) && !x.stale);
     if (!mine) return null;
@@ -2419,6 +2419,18 @@ function hfOffers() {
     return { gpu: g, name: r.name || g, rate: mine.rate, quoted: mine.effective_from, od, nextBest,
              rank: !nextBest || mine.rate < nextBest.rate ? 'cheapest' : mine.rate === nextBest.rate ? 'tied' : null };
   }).filter(Boolean);
+  // GPUs outside the reserved ladder (e.g. H100 PCIe): rate from direct_quotes,
+  // compared with the price grid's own on-demand figures. No rank tag: there is
+  // no set of other providers' 1-year rates to rank against.
+  const dq = ((DATA.direct_quotes || {})[HF_KEY] || {});
+  Object.entries(dq.rates || {}).forEach(([g, terms]) => {
+    if (out.some(o => o.gpu === g) || terms['1yr'] == null) return;
+    const m = (DATA.matrix || []).find(x => x.gpu_id === g) || {};
+    out.push({ gpu: g, name: m.name || g, rate: terms['1yr'], quoted: dq.quoted_on,
+               od: { low: m.cloud_low_price, low_provider: m.cloud_low_provider, median: m.median_price },
+               nextBest: null, rank: null });
+  });
+  return out;
 }
 
 function renderTicker() {
@@ -2477,7 +2489,7 @@ function renderTicker() {
   }
 
   const hfTicks = hfOffers().map(o => `<div class="indicator hf-ind" title="Hyperfusion 12-month reserved rate (direct quote)">
-      <span class="indicator-label">HYPERFUSION ${escHtml(o.gpu.replace('-SXM', ''))} <span style="font-size:8px;opacity:0.8;">1yr</span></span>
+      <span class="indicator-label">HYPERFUSION ${escHtml(o.gpu.replace('-', ' '))} <span style="font-size:8px;opacity:0.8;">1yr</span></span>
       <span class="indicator-value">${_fmtUsd(o.rate)}</span></div>`).join('');
   tb.innerHTML = hfTicks +
     mkTick('NVDA', '$'+mi.nvidia_stock.current, mi.nvidia_stock.ytd_change, 'YTD') +
