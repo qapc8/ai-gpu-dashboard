@@ -1096,6 +1096,17 @@ body {
 .tb-spot{background:rgba(62,207,142,.14);color:var(--green);}
 .tb-cluster{background:rgba(247,38,255,.12);color:#F726FF;}
 .tb-ro{background:rgba(138,149,166,.16);color:#8a95a6;}
+th.hf-col-hd{color:var(--cyan);text-align:center;background:rgba(0,247,255,.14);border-left:2px solid var(--cyan);border-right:2px solid var(--cyan);border-top:2px solid var(--cyan);font-family:var(--mono);letter-spacing:1.5px;font-size:11px;text-shadow:0 0 10px rgba(0,247,255,.5);white-space:nowrap;}
+th.hf-col-hd small{display:block;letter-spacing:.3px;font-size:9px;color:#9fe9ee;text-shadow:none;font-weight:500;}
+td.hf-col{background:rgba(0,247,255,.10);border-left:2px solid var(--cyan);border-right:2px solid var(--cyan);text-align:center;white-space:nowrap;}
+tbody tr:last-child td.hf-col{border-bottom:2px solid var(--cyan);}
+td.hf-col .hf-v{font-family:var(--mono);font-size:16px;font-weight:800;color:var(--cyan);text-shadow:0 0 10px rgba(0,247,255,.45);}
+td.hf-col .hf-s{font-size:9.5px;color:var(--green);font-weight:600;margin-top:1px;}
+td.hf-col .hf-b{display:inline-block;margin-top:3px;font-family:var(--mono);font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--cyan);color:#000;}
+td.hf-col.hf-na{color:#4b5563;}
+.indicator.hf-ind{border:1px solid rgba(0,247,255,.45);background:rgba(0,247,255,.10);border-radius:6px;padding:2px 8px;}
+.indicator.hf-ind .indicator-label{color:var(--cyan);font-weight:700;}
+.indicator.hf-ind .indicator-value{color:var(--cyan);}
 .tb-hf{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,247,255,.35);}
 tr.hf-row td{background:var(--cyan-dim);}
 tr.hf-row td:first-child{box-shadow:inset 3px 0 0 var(--cyan);}
@@ -2394,6 +2405,22 @@ function updateTime() {
 // ════════════════════════════════════════════════════════════════
 // TICKER
 // ════════════════════════════════════════════════════════════════
+// ── Hyperfusion 12-month rates (ticker + price grid) ──────────────
+function hfOffers() {
+  const ts = DATA.term_structure || {};
+  const order = ['H100-SXM', 'H200', 'B300', 'B200', 'GB200', 'MI325X', 'MI300X'];
+  return order.filter(g => ts[g]).map(g => {
+    const r = ts[g], b = (r.buckets || []).find(x => x.key === '1yr') || {};
+    const mine = (b.rows || []).find(x => isHF(x.provider_key) && !x.stale);
+    if (!mine) return null;
+    const others = (b.rows || []).filter(x => !isHF(x.provider_key) && x.headline && !x.stale);
+    const nextBest = others.length ? others.reduce((a, c) => c.rate < a.rate ? c : a) : null;
+    const od = r.on_demand || {};
+    return { gpu: g, name: r.name || g, rate: mine.rate, quoted: mine.effective_from, od, nextBest,
+             rank: !nextBest || mine.rate < nextBest.rate ? 'cheapest' : mine.rate === nextBest.rate ? 'tied' : null };
+  }).filter(Boolean);
+}
+
 function renderTicker() {
   const mi = DATA.indicators;
   const tb = document.getElementById('tickerBar');
@@ -2449,7 +2476,10 @@ function renderTicker() {
     return { pct: Math.round((price / from - 1) * 1000) / 10, from, date: d0, provider: o.provider };
   }
 
-  tb.innerHTML =
+  const hfTicks = hfOffers().map(o => `<div class="indicator hf-ind" title="Hyperfusion 12-month reserved rate (direct quote)">
+      <span class="indicator-label">HYPERFUSION ${escHtml(o.gpu.replace('-SXM', ''))} <span style="font-size:8px;opacity:0.8;">1yr</span></span>
+      <span class="indicator-value">${_fmtUsd(o.rate)}</span></div>`).join('');
+  tb.innerHTML = hfTicks +
     mkTick('NVDA', '$'+mi.nvidia_stock.current, mi.nvidia_stock.ytd_change, 'YTD') +
     mkTick('AMD', '$'+mi.amd_stock.current, mi.amd_stock.ytd_change, 'YTD') +
     gpuTick('B300', 'B300') +
@@ -3152,7 +3182,9 @@ function renderPriceMatrix() {
   const mktLabels = mktProvs.map(n => PROV_ABBREV[n] || n);
 
   let h = '<thead>';
+  const hfAny = hfOffers().length > 0;
   h += '<tr><th rowspan="2">GPU</th><th rowspan="2" class="r">VRAM</th>';
+  if (hfAny) h += '<th rowspan="2" class="hf-col-hd" title="Hyperfusion 12-month reserved rate, $/GPU-hr (direct quote)">HYPERFUSION<small>12-month reserved</small></th>';
   h += `<th colspan="${cloudProvs.length}" class="pg-cloud-hdr">Cloud Providers</th>`;
   h += '<th rowspan="2" class="pg-divider"></th>';
   h += `<th colspan="${mktProvs.length}" class="pg-mkt-hdr">Marketplaces</th>`;
@@ -3211,6 +3243,19 @@ function renderPriceMatrix() {
     const bw = fmtBandwidth(spR);
     const noPrice = !Object.keys(prices).length;
     h += `<tr><td class="gpu-name">${r.name || spR.name || gpuId}${r.stale_excluded ? ` <span style="color:var(--amber);font-size:9px;" title="${r.stale_excluded} stale listing${r.stale_excluded===1?'':'s'} excluded from cheapest">†${r.stale_excluded}</span>` : ''}${noPrice ? ' <span class="dim" style="font-size:9px;">no price yet</span>' : ''}</td><td class="r"${bw ? ` title="Memory bandwidth ${bw}"` : ''}>${vram != null ? vram + 'GB' : '—'}${bw ? `<div class="dim" style="font-size:9px;">${bw}</div>` : ''}</td>`;
+    if (hfAny) {
+      const ho = hfOffers().find(o => o.gpu === gpuId);
+      if (ho) {
+        const vs = cloudLow ? Math.round((1 - ho.rate / cloudLow) * 100) : null;
+        const tag = ho.rank === 'cheapest' ? 'CHEAPEST 1-YR' : ho.rank === 'tied' ? 'TIED CHEAPEST 1-YR' : '';
+        h += `<td class="hf-col" title="Hyperfusion 12-month reserved: $${ho.rate.toFixed(2)}/GPU-hr${vs != null ? ', ' + vs + '% below the cheapest cloud on-demand rate' : ''}${ho.nextBest ? '. Next-best 1-year rate: $' + ho.nextBest.rate.toFixed(2) + ' (' + ho.nextBest.provider + ')' : ''}">`
+          + `<div class="hf-v">$${ho.rate.toFixed(2)}</div>`
+          + (vs != null ? `<div class="hf-s">${vs >= 0 ? '−' + vs + '% vs cloud low' : '+' + (-vs) + '% vs cloud low'}</div>` : '')
+          + (tag ? `<div class="hf-b">${tag}</div>` : '') + '</td>';
+      } else {
+        h += '<td class="hf-col hf-na">—</td>';
+      }
+    }
     cloudProvs.forEach(prov => { h += priceCell(prov); });
     h += '<td class="pg-divider"></td>';
     mktProvs.forEach(prov => { h += priceCell(prov); });
