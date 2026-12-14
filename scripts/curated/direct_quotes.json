@@ -6,9 +6,42 @@
       "source": "Direct quote from Hyperfusion (not a public price list)",
       "quoted_on": "2026-12-14",
       "terms": {
-        "H100-SXM": [{"term": "1yr", "rate": 2.50, "payment": "unknown", "min_gpus": null, "label": "HGX H100, 12-month reserved"}],
-        "H200":     [{"term": "1yr", "rate": 3.40, "payment": "unknown", "min_gpus": null, "label": "HGX H200, 12-month reserved"}],
-        "B300":     [{"term": "1yr", "rate": 7.50, "payment": "unknown", "min_gpus": null, "label": "HGX B300, 12-month reserved"}]
+        "H100-SXM": [
+          {
+            "term": "1yr",
+            "rate": 2.7,
+            "payment": "unknown",
+            "min_gpus": null,
+            "label": "HGX H100 SXM, 12-month reserved"
+          }
+        ],
+        "H100-PCIe": [
+          {
+            "term": "1yr",
+            "rate": 2.5,
+            "payment": "unknown",
+            "min_gpus": null,
+            "label": "H100 PCIe, 12-month reserved"
+          }
+        ],
+        "H200": [
+          {
+            "term": "1yr",
+            "rate": 3.6,
+            "payment": "unknown",
+            "min_gpus": null,
+            "label": "HGX H200 SXM, 12-month reserved"
+          }
+        ],
+        "B300": [
+          {
+            "term": "1yr",
+            "rate": 8.5,
+            "payment": "unknown",
+            "min_gpus": null,
+            "label": "HGX B300, 12-month reserved"
+          }
+        ]
       }
     }
   }

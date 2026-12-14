@@ -351,6 +351,28 @@ def load_direct_quotes(path=_DIRECT_QUOTES):
     return out
 
 
+def _direct_quotes_section(path=_DIRECT_QUOTES):
+    """Every directly quoted rate, any GPU: {prov: {name, source, quoted_on, rates: {gpu: {term: rate}}}}.
+    The ladder only covers TOP_TIER; this lets the price grid show the rest
+    (e.g. Hyperfusion H100 PCIe)."""
+    try:
+        with open(path) as f:
+            raw = json.load(f).get("providers") or {}
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for key, p in raw.items():
+        rates = {}
+        for gpu, rows in (p.get("terms") or {}).items():
+            for t in rows:
+                if t.get("rate") and t.get("term") in TERM_ORDER:
+                    rates.setdefault(gpu, {})[t["term"]] = t["rate"]
+        if rates:
+            out[key] = {"name": p.get("provider_name", key), "source": p.get("source"),
+                        "quoted_on": p.get("quoted_on"), "rates": rates}
+    return out
+
+
 def _row(prov_key, name, t, od, reserved_only=False):
     return {
         "provider": name, "provider_key": prov_key, "term": t["term"],
@@ -371,6 +393,7 @@ def build_term_structure(data, log_ok=lambda a, b="": None):
     od_days = (data.get("price_history") or {}).get("days") or {}
     out = {}
     direct = load_direct_quotes()
+    data["direct_quotes"] = _direct_quotes_section()
 
     for gpu_id in TOP_TIER:
         od_rows, spot_rows = [], []
