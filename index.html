@@ -1096,6 +1096,28 @@ body {
 .tb-spot{background:rgba(62,207,142,.14);color:var(--green);}
 .tb-cluster{background:rgba(247,38,255,.12);color:#F726FF;}
 .tb-ro{background:rgba(138,149,166,.16);color:#8a95a6;}
+/* Hyperfusion hero banner */
+.hf-hero{position:relative;border:1px solid rgba(0,247,255,.5);border-radius:var(--radius);
+  background:linear-gradient(135deg,rgba(0,247,255,.16) 0%,rgba(0,247,255,.04) 55%,rgba(247,38,255,.06) 100%);
+  box-shadow:0 0 0 1px rgba(0,247,255,.08),0 0 32px rgba(0,247,255,.14);padding:18px 20px;overflow:hidden;}
+.hf-hero:empty{display:none;}
+.hf-hero-hd{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.hf-hero-brand{font-family:var(--mono);font-weight:800;letter-spacing:3px;color:var(--cyan);font-size:15px;text-shadow:0 0 12px rgba(0,247,255,.55);}
+.hf-hero-sub{color:#c9d1dc;font-size:12px;}
+.hf-hero-link{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--cyan);cursor:pointer;border:1px solid rgba(0,247,255,.4);border-radius:var(--radius-sm);padding:4px 10px;background:rgba(0,247,255,.08);}
+.hf-hero-link:hover{background:rgba(0,247,255,.18);}
+.hf-hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+.hf-tile{background:rgba(0,0,0,.35);border:1px solid rgba(0,247,255,.25);border-radius:var(--radius-sm);padding:14px 16px;}
+.hf-tile-gpu{font-weight:700;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.hf-tile-rate{font-family:var(--mono);font-size:34px;font-weight:800;color:var(--cyan);line-height:1.1;margin:6px 0 2px;text-shadow:0 0 14px rgba(0,247,255,.35);}
+.hf-tile-rate small{font-size:12px;font-weight:500;color:#8a95a6;text-shadow:none;margin-left:4px;}
+.hf-tile-line{font-size:11.5px;color:#aeb7c4;margin-top:3px;}
+.hf-tile-line b{color:var(--green);}
+.hf-crown{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:3px;background:var(--cyan);color:#000;}
+.hf-foot{margin-top:10px;font-size:10.5px;color:#8a95a6;}
+.indicator.hf-ind{border:1px solid rgba(0,247,255,.45);background:rgba(0,247,255,.10);border-radius:6px;padding:2px 8px;}
+.indicator.hf-ind .indicator-label{color:var(--cyan);font-weight:700;}
+.indicator.hf-ind .indicator-value{color:var(--cyan);}
 .tb-hf{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,247,255,.35);}
 tr.hf-row td{background:var(--cyan-dim);}
 tr.hf-row td:first-child{box-shadow:inset 3px 0 0 var(--cyan);}
@@ -1206,6 +1228,7 @@ loadExternalData();
 
 <!-- ── OVERVIEW ── -->
 <div class="tab-panel active" id="tab-overview">
+  <div class="hf-hero mb" data-hf-hero></div>
 
 
   <!-- Market signals: one call per GPU, with the inputs that produced it -->
@@ -1291,6 +1314,7 @@ loadExternalData();
 
 <!-- ── PRICING ── -->
 <div class="tab-panel" id="tab-pricing">
+  <div class="hf-hero mb" data-hf-hero></div>
   <div class="card mb">
     <div class="card-hd">
       <span class="card-hd-title">GPU Price Grid</span>
@@ -1357,6 +1381,7 @@ loadExternalData();
 
 <!-- ── RESERVED VS ON-DEMAND ── -->
 <div class="tab-panel" id="tab-terms">
+  <div class="hf-hero mb" data-hf-hero></div>
   <div class="card mb">
     <div class="card-hd">
       <span class="card-hd-title">How to read these prices</span>
@@ -2332,6 +2357,7 @@ document.querySelectorAll('.nav-item').forEach(tab => {
 function renderAll() {
   populateSelectors();
   renderTicker();
+  renderHFHero();
   renderNewsHeadline();
   renderOverview();
   renderPriceMatrix();
@@ -2394,6 +2420,53 @@ function updateTime() {
 // ════════════════════════════════════════════════════════════════
 // TICKER
 // ════════════════════════════════════════════════════════════════
+// ── Hyperfusion hero (Overview, Pricing, Reserved) ────────────────
+function hfOffers() {
+  const ts = DATA.term_structure || {};
+  const order = ['H100-SXM', 'H200', 'B300', 'B200', 'GB200', 'MI325X', 'MI300X'];
+  return order.filter(g => ts[g]).map(g => {
+    const r = ts[g], b = (r.buckets || []).find(x => x.key === '1yr') || {};
+    const mine = (b.rows || []).find(x => isHF(x.provider_key) && !x.stale);
+    if (!mine) return null;
+    const others = (b.rows || []).filter(x => !isHF(x.provider_key) && x.headline && !x.stale);
+    const nextBest = others.length ? others.reduce((a, c) => c.rate < a.rate ? c : a) : null;
+    const od = r.on_demand || {};
+    return { gpu: g, name: r.name || g, rate: mine.rate, quoted: mine.effective_from, od, nextBest,
+             rank: !nextBest || mine.rate < nextBest.rate ? 'cheapest' : mine.rate === nextBest.rate ? 'tied' : null };
+  }).filter(Boolean);
+}
+
+function renderHFHero() {
+  const offers = hfOffers();
+  const els = document.querySelectorAll('[data-hf-hero]');
+  if (!offers.length) { els.forEach(e => { e.innerHTML = ''; }); return; }
+  const short = g => g.replace('-SXM', '');
+  const tiles = offers.map(o => {
+    const vsLow = o.od.low ? Math.round((1 - o.rate / o.od.low) * 100) : null;
+    const vsMed = o.od.median ? Math.round((1 - o.rate / o.od.median) * 100) : null;
+    const node = o.rate * 8 * 730;
+    const crown = o.rank === 'cheapest' ? '<span class="hf-crown">CHEAPEST 1-YR RATE</span>'
+      : o.rank === 'tied' ? '<span class="hf-crown">TIED CHEAPEST 1-YR</span>' : '';
+    return `<div class="hf-tile">
+      <div class="hf-tile-gpu">${escHtml(short(o.gpu))} ${crown}</div>
+      <div class="hf-tile-rate">${_fmtUsd(o.rate)}<small>/GPU-hr · 12-month</small></div>
+      ${vsLow != null ? `<div class="hf-tile-line"><b>${vsLow}% below</b> cheapest cloud on-demand (${_fmtUsd(o.od.low)}, ${escHtml(o.od.low_provider || '')})</div>` : ''}
+      ${vsMed != null ? `<div class="hf-tile-line"><b>${vsMed}% below</b> median cloud on-demand (${_fmtUsd(o.od.median)})</div>` : ''}
+      ${o.nextBest ? `<div class="hf-tile-line">Next-best 1-year rate: ${_fmtUsd(o.nextBest.rate)} (${escHtml(o.nextBest.provider)})</div>` : ''}
+      <div class="hf-tile-line">8-GPU node ≈ $${Math.round(node).toLocaleString('en-US')}/month</div>
+    </div>`;
+  }).join('');
+  const quoted = offers.map(o => o.quoted).filter(Boolean).sort().pop();
+  const html = `<div class="hf-hero-hd">
+      <span class="hf-hero-brand">HYPERFUSION</span>
+      <span class="hf-hero-sub">12-month reserved GPU capacity, compared with every provider tracked here</span>
+      <span class="hf-hero-link" onclick="document.querySelector('[data-tab=&quot;terms&quot;]').click()">Full reserved-price ladder →</span>
+    </div>
+    <div class="hf-hero-grid">${tiles}</div>
+    <div class="hf-foot">Hyperfusion rates are direct quotes${quoted ? ' (' + escHtml(quoted) + ')' : ''}; other providers' rates come from their public price lists. Node cost = rate × 8 GPUs × 730 h.</div>`;
+  els.forEach(e => { e.innerHTML = html; });
+}
+
 function renderTicker() {
   const mi = DATA.indicators;
   const tb = document.getElementById('tickerBar');
@@ -2449,7 +2522,10 @@ function renderTicker() {
     return { pct: Math.round((price / from - 1) * 1000) / 10, from, date: d0, provider: o.provider };
   }
 
-  tb.innerHTML =
+  const hfTicks = hfOffers().map(o => `<div class="indicator hf-ind" title="Hyperfusion 12-month reserved rate (direct quote)">
+      <span class="indicator-label">HYPERFUSION ${escHtml(o.gpu.replace('-SXM', ''))} <span style="font-size:8px;opacity:0.8;">1yr</span></span>
+      <span class="indicator-value">${_fmtUsd(o.rate)}</span></div>`).join('');
+  tb.innerHTML = hfTicks +
     mkTick('NVDA', '$'+mi.nvidia_stock.current, mi.nvidia_stock.ytd_change, 'YTD') +
     mkTick('AMD', '$'+mi.amd_stock.current, mi.amd_stock.ytd_change, 'YTD') +
     gpuTick('B300', 'B300') +
