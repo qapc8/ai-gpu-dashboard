@@ -28,6 +28,7 @@ import capex as _capex
 import china_export as _china_export
 import equities as _equities
 import events as _events
+import gpubuzz as _gpubuzz
 import power as _power
 import reserved_dynamics as _reserved_dynamics
 import secondary_market as _secondary_market
@@ -2303,6 +2304,7 @@ _SECTION_SOURCES = {
     "summary": ["Summary"],
     "term_structure": ["Term Structure"],
     "reserved_market": ["Reserved Market"],
+    "gpubuzz": _gpubuzz.SOURCES,
     "changelog": ["Changelog"],
     # Market-intelligence sections. Each module names the sources it logs.
     "availability": _availability.SOURCES,
@@ -3881,6 +3883,15 @@ def main():
         data = reserved_market.build_reserved_market(data, rm_fetched, rm_failed, GCP_ALL_RATES, log_ok=log_ok)
     except Exception as exc:
         log_fail("Reserved Market", str(exc))
+
+    # GPU Buzz open price data: ~24 providers (most not scraped here), used as a
+    # broad-market cross-check. Runs after the matrix is built (it reads its medians).
+    try:
+        gb = _gpubuzz.fetch_gpubuzz()
+        data = _gpubuzz.build_gpubuzz(data, gb, False, log_ok=log_ok)
+    except Exception as exc:
+        log_fail("GPU Buzz", str(exc))
+        data = _gpubuzz.build_gpubuzz(data, None, True)
 
     # Volatility is computed inside build_price_history now, from the daily
     # record rather than four monthly points.
