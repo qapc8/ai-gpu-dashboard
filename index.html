@@ -1310,6 +1310,20 @@ loadExternalData();
     </div>
     <div class="card-bd-flush" style="overflow-x:auto;"><table class="dt" id="priceMatrixTable"></table></div>
   </div>
+  <div class="card mb" data-section="gpubuzz">
+    <div class="card-hd" style="flex-wrap:wrap;gap:10px;">
+      <span class="card-hd-title">Broad Market Cross-check</span>
+      <span class="card-hd-sub" id="gbSub">GPU Buzz open data · on-demand $/GPU-hr</span>
+    </div>
+    <div class="card-bd-flush" style="overflow-x:auto;"><table class="dt" id="gbTable"></table></div>
+    <div class="card-hd" style="flex-wrap:wrap;gap:10px;border-top:1px solid var(--border-0);">
+      <span class="card-hd-title" style="font-size:11px;">Every listing for</span>
+      <select class="ctrl-select" id="gbGpu" onchange="renderGpuBuzzRows()"></select>
+      <label class="dim" style="font-size:10px;font-family:var(--mono);"><input type="checkbox" id="gbOnlyNew" onchange="renderGpuBuzzRows()"> only providers not tracked here</label>
+    </div>
+    <div class="card-bd-flush" style="max-height:360px;overflow-y:auto;"><table class="dt" id="gbRows"></table></div>
+    <div class="mi-foot mi-note" id="gbNote"></div>
+  </div>
   <div class="card mb">
     <div class="card-hd">
       <span class="card-hd-title">Performance per Dollar (FP16 TFLOPS per $, median price)</span>
@@ -2346,6 +2360,7 @@ function renderAll() {
   renderNewsHeadline();
   renderOverview();
   renderPriceMatrix();
+  try { renderGpuBuzz(); } catch (e) { console.error('[gpubuzz]', e); }
   renderTermsTab();
   renderTrendsTab();
   renderPredictionMarkets();
@@ -6489,6 +6504,48 @@ function miInitShare(){
 
 
 // ── Reserved price dynamics (DATA.reserved_dynamics) ──
+// ── GPU Buzz broad-market cross-check (data.gpubuzz, scripts/gpubuzz.py) ──
+const GB_ORDER=['B300','B200','H200','H100-SXM','H100-PCIe','MI300X','RTX-PRO-6000','A100-80GB','L40S','RTX-5090','RTX-4090'];
+function gbOrd(g){const i=GB_ORDER.indexOf(g);return i<0?99:i;}
+function renderGpuBuzz(){
+  const gb=DATA.gpubuzz;
+  if(!gb||!gb.gpus){miEmptyTable('gbTable','GPU Buzz market data has not been fetched yet.');miEmptyTable('gbRows','');return;}
+  const ids=Object.keys(gb.gpus).sort((a,b)=>gbOrd(a)-gbOrd(b));
+  miSet('gbSub',`GPU Buzz open data · ${gb.providers.length} providers, ${gb.untracked_providers.length} not tracked here · as of ${miDate(gb.as_of)}${gb.stale?' · <span class="c-amber">STALE — last fetch failed</span>':''}`);
+  const gap=v=>{if(v==null)return '<span class="dim">—</span>';const a=Math.abs(v);
+    const cls=a<10?'dim':v>0?'c-amber':'c-cyan';
+    return `<span class="${cls}" title="${v>0?'Our tracked set prices above the broad market (hyperscalers weigh more here)':'Our tracked set prices below the broad market'}">${v>0?'+':''}${v.toFixed(0)}%</span>`;};
+  const cheap=x=>x?`${miUsd(x.price)}<span class="sub">${miEsc(x.provider)}</span>`:'<span class="dim">—</span>';
+  miSetTable('gbTable',[
+    {h:'GPU',f:g=>`<span class="gpu-name">${miEsc(g)}</span>`},
+    {h:'Our median',r:1,f:g=>{const o=gb.gpus[g].ours||{};return o.median!=null?`${miUsd(o.median)}<span class="sub">${o.n_providers} prov</span>`:'<span class="dim">not tracked</span>';}},
+    {h:'Market median',r:1,f:g=>{const m=gb.gpus[g].market;return m?`<b>${miUsd(m.median)}</b><span class="sub">${m.n_providers} prov${m.n_providers<5?' · thin':''}</span>`:'<span class="dim">—</span>';}},
+    {h:'Ours vs mkt',r:1,f:g=>gap(gb.gpus[g].gap_pct)},
+    {h:'Market low',r:1,f:g=>{const m=gb.gpus[g].market;return m?`${miUsd(m.low)}<span class="sub">${miEsc(m.low_provider)}</span>`:'<span class="dim">—</span>';}},
+    {h:'Market high',r:1,f:g=>{const m=gb.gpus[g].market;return m?`${miUsd(m.high)}<span class="sub">${miEsc(m.high_provider)}</span>`:'<span class="dim">—</span>';}},
+    {h:'Spot low',r:1,f:g=>cheap(gb.gpus[g].spot_low)},
+    {h:'Reserved low',r:1,f:g=>cheap(gb.gpus[g].reserved_low)},
+    {w:1,h:'Not tracked here',f:g=>{const u=gb.gpus[g].untracked_providers||[];return u.length?`<span class="sub" style="white-space:normal;">${u.map(miEsc).join(', ')}</span>`:'<span class="dim">—</span>';}},
+  ],ids,'No GPU Buzz rows.');
+  const sel=document.getElementById('gbGpu');
+  if(sel){const ex=sel.value;sel.innerHTML=ids.map(g=>`<option value="${miEsc(g)}"${g===ex?' selected':''}>${miEsc(g)}</option>`).join('');if(!ex&&ids.includes('H100-SXM'))sel.value='H100-SXM';}
+  renderGpuBuzzRows();
+  miSet('gbNote',`<b style="color:var(--text-2)">How to read:</b> market median = median across providers of each one's cheapest on-demand listing (GPU Buzz's own index method). Our median is from the providers in the price grid above, which lean on hyperscalers, so it usually sits higher; a large gap means the cheaper neoclouds and inference platforms set the going rate. Multi-GPU nodes are divided per GPU. `
+    +`Source: ${miLink(gb.source,gb.attribution||'GPU Buzz')} (${miEsc(gb.terms||'')}). ${miEsc(gb.disclosure||'')}`);
+}
+function renderGpuBuzzRows(){
+  const gb=DATA.gpubuzz;if(!gb||!gb.gpus)return;
+  const g=(document.getElementById('gbGpu')||{}).value;const only=(document.getElementById('gbOnlyNew')||{}).checked;
+  const rows=((gb.gpus[g]||{}).rows||[]).filter(r=>!only||!r.tracked);
+  const cm={'on-demand':'var(--text-2)',spot:'var(--amber)',reserved:'var(--cyan)',shared:'var(--purple, #a78bfa)'};
+  miSetTable('gbRows',[
+    {h:'Provider',f:r=>`<span class="gpu-name">${miEsc(r.provider)}</span>${r.tracked?`<span class="sub">tracked here${r.tracked_as&&r.tracked_as!==r.provider?' as '+miEsc(r.tracked_as):''}</span>`:'<span class="sub c-cyan">new coverage</span>'}`},
+    {w:1,h:'Configuration',f:r=>miEsc(r.configuration||'—')},
+    {h:'Terms',f:r=>`<span style="color:${cm[r.commitment]||'var(--text-2)'};font-family:var(--mono);font-size:10px;text-transform:uppercase;">${miEsc(r.commitment)}</span>`},
+    {h:'$/GPU-hr',r:1,f:r=>`<b>${miUsd(r.price)}</b>`},
+    {h:'Source',f:r=>miLink(r.source,'pricing page')},
+  ],rows,only?'Every provider listing this GPU is already tracked here.':'No listings.');
+}
 function renderReservedDynamics(){
   const rd=DATA.reserved_dynamics;
   if(!rd){['rdSummary','rdChanges','rdShort','rdContracts'].forEach(id=>miEmptyTable(id,'Reserved price dynamics.'));miNoChart('rdChartDisc','Discount history.');miNoChart('rdChartBacklog','Contracted backlog.');return;}
